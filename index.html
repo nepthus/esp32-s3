@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>Environment · Live monitor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div>
+        <p class="eyebrow">Live monitor</p>
+        <h1>Environment</h1>
+      </div>
+      <div class="status" id="status"><i class="dot"></i><span id="statusText">Connecting</span></div>
+    </header>
+
+    <section class="metrics">
+      <article class="card metric">
+        <div class="label">Temperature</div>
+        <div class="number c-temp"><span id="temp">--</span><span class="unit">°C</span></div>
+      </article>
+      <article class="card metric">
+        <div class="label">Humidity</div>
+        <div class="number c-hum"><span id="humidity">--</span><span class="unit">%</span></div>
+      </article>
+      <article class="card metric">
+        <div class="label">Sound level</div>
+        <div class="number c-sound"><span id="sound">--</span><span class="unit">ADC</span></div>
+      </article>
+      <article class="card metric" id="gasCard">
+        <div class="label">Gas / smoke</div>
+        <div class="number c-gas"><span id="gas">--</span><span class="unit">ADC</span></div>
+      </article>
+    </section>
+
+    <section class="card send">
+      <h2>OLED Дэлгэц рүү текст илгээх</h2>
+      <div class="send-row">
+        <input type="password" id="pin" class="pin" placeholder="PIN" autocomplete="off">
+        <input type="text" id="msg" class="msg" placeholder="Latin үсгээр бичнэ (60 хүртэл)" maxlength="60" autocomplete="off">
+        <button id="sendBtn">Илгээх</button>
+      </div>
+      <p class="hint" id="hint">Илгээсэн текст OLED дэлгэц дээр ойролцоогоор 20 секундын дотор гарна.</p>
+    </section>
+
+    <section class="charts">
+      <article class="card chart">
+        <div class="chart-head"><h2>Temperature &amp; humidity</h2><span id="tip1">Last 60 readings</span></div>
+        <canvas id="chart1"></canvas>
+        <div class="legend"><span><i style="background:#4ee3d2"></i>Temperature</span><span><i style="background:#9db8ff"></i>Humidity</span></div>
+      </article>
+      <article class="card chart">
+        <div class="chart-head"><h2>Sound</h2><span id="tip2">Last 60 readings</span></div>
+        <canvas id="chart2"></canvas>
+        <div class="legend"><span><i style="background:#6df0a8"></i>Sound ADC</span></div>
+      </article>
+      <article class="card chart">
+        <div class="chart-head"><h2>Gas</h2><span id="tip3">Last 60 readings</span></div>
+        <canvas id="chart3"></canvas>
+        <div class="legend"><span><i style="background:#ffc26b"></i>Gas ADC</span></div>
+      </article>
+    </section>
+
+    <footer class="foot"><span id="updated">Waiting for data</span><span>Refreshes every 15 seconds</span></footer>
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
