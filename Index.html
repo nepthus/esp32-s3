@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ecosense Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap&subset=cyrillic" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #f2f3f5;
+    --muted: #c3c6cc;
+    --card: #4b4e54;
+    --edge: #62666e;
+    --field: #3a3d42;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --track: #35383d;
+    --zone-good: #34c26b;
+    --zone-warn: #f5b942;
+    --zone-bad: #f06a6a;
+  }
+  * { box-sizing: border-box; }
+  html { min-height: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif; line-height: 1.45;
+    background:
+      radial-gradient(900px 480px at 10% -10%, rgba(60,120,200,.35), transparent 62%),
+      radial-gradient(800px 500px at 100% 0%, rgba(40,160,150,.25), transparent 60%),
+      #14171c;
+    background-attachment: fixed;
+  }
+  main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 60px; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 26px; }
+  .brand { display: flex; align-items: center; gap: 20px; min-width: 0; }
+  .eyebrow { font-size: .8rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  h1 { margin: 6px 0 4px; font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+  .headline { color: var(--muted); font-size: 1.05rem; }
+  .status { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; text-align: right;
+            background: var(--card); border: 1px solid var(--edge); border-radius: 999px; padding: 8px 16px;
+            box-shadow: 0 4px 14px rgba(30,60,120,.07); }
+  .status small { display: block; color: var(--muted); font-weight: 400; font-size: .78rem; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--zone-warn); flex: none; }
+  .dot.live { background: var(--zone-good); box-shadow: 0 0 0 0 rgba(52,194,107,.6); animation: pulse 2s infinite; }
+  .dot.stale { background: var(--zone-bad); }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(52,194,107,0); } 100% { box-shadow: 0 0 0 0 rgba(52,194,107,0); } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--edge); border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(30,60,120,.08);
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .stat { padding: 20px 22px; text-align: center; overflow: hidden; min-width: 0; }
+  .stat .label { font-weight: 600; font-size: 1rem; color: var(--muted); }
+  .stat .row { margin-top: 8px; }
+  .num, .unit {
+    background: linear-gradient(100deg, #6db0ff, #3fe0c5); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .num { white-space: nowrap; font-size: clamp(2.2rem, 4vw, 3rem); font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 1rem; font-weight: 700; margin-left: 4px; }
+  .state { margin-top: 8px; font-size: .92rem; font-weight: 600; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+
+  /* Gas danger alarm: the gas card and the banner flash red */
+  .stat.alarm { border: 2px solid var(--bad); background: #5a1a1a; animation: flashCard .8s steps(1) infinite; }
+  @keyframes flashCard {
+    0%, 100% { background: #5a1a1a; box-shadow: 0 0 0 0 rgba(220,38,38,0); }
+    50% { background: #8a2626; box-shadow: 0 0 0 6px rgba(220,38,38,.35); }
+  }
+  .alarm-banner { margin: 0 0 18px; padding: 14px 20px; border-radius: 16px; background: var(--bad); color: #fff;
+                  font-weight: 700; font-size: 1.1rem; text-align: center; animation: flashBanner .8s steps(1) infinite; }
+  .alarm-banner[hidden] { display: none; }
+  @keyframes flashBanner { 0%, 100% { background: #dc2626; } 50% { background: #7f1d1d; } }
+
+  .gauge { display: block; width: 100%; max-width: 210px; margin: 12px auto 0; }
+  .gauge .base { fill: none; stroke: var(--track); stroke-width: 13; }
+  .gauge .zone { fill: none; stroke-width: 13; opacity: .9; }
+  .gauge .z-good { stroke: var(--zone-good); } .gauge .z-warn { stroke: var(--zone-warn); } .gauge .z-bad { stroke: var(--zone-bad); }
+  .gauge .needle { transform-box: view-box; transform-origin: 100px 100px; transition: transform .9s cubic-bezier(.25,.8,.3,1); }
+  .gauge .needle line { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+  .gauge .hub { fill: var(--ink); }
+
+  .panel { margin-top: 18px; padding: 22px; }
+  .panel h2 { margin: 0 0 14px; font-size: 1.15rem; font-weight: 600; }
+  .send { display: flex; gap: 10px; flex-wrap: wrap; }
+  .send input {
+    font: inherit; color: var(--ink); padding: 13px 16px; border-radius: 14px;
+    border: 1px solid #6a6e76; background: var(--field);
+  }
+  .send input::placeholder { color: #9a9fa8; }
+  #msg { flex: 1 1 260px; }
+  #pin { width: 110px; display: none; }
+  .send button {
+    font: inherit; font-weight: 600; color: #fff; border: 0; border-radius: 14px; padding: 13px 28px; cursor: pointer;
+    background: linear-gradient(100deg, #1a66d6, #0c8fa8); box-shadow: 0 6px 16px rgba(26,102,214,.28);
+  }
+  .send button:disabled { opacity: .6; cursor: default; }
+  .hint { margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
+  .hint.err { color: var(--bad); }
+
+  .charts-head { display: flex; justify-content: space-between; align-items: center; margin-top: 26px; }
+  .charts-head h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .range { display: flex; gap: 6px; }
+  .range button { font: inherit; font-size: .85rem; color: var(--ink); background: var(--card); border: 1px solid var(--edge);
+                  border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+  .range button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #1e2024; font-weight: 600; }
+
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; margin-top: 14px; }
+  @media (max-width: 520px) { .charts { grid-template-columns: 1fr; } .num { font-size: 2.5rem; } header { flex-direction: column; } }
+  .chart-card { padding: 20px 22px 14px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .chart-head h3 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .chart-head span { color: var(--muted); font-size: .9rem; }
+  .chart-wrap { position: relative; height: 230px; }
+
+  footer { margin-top: 26px; color: var(--muted); font-size: .88rem; }
+  footer a { color: #9cc4ff; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #1a66d6; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="alarm-banner" id="alarm" role="alert" hidden>⚠ ХИЙН АНХААРУУЛГА: хийн түвшин аюултай өндөр байна! Өрөөг агааржуулж, хүмүүсийг гаргана уу.</div>
+  <header>
+    <div class="brand">
+      <div>
+      <div class="eyebrow">Шууд хяналт</div>
+      <h1>Ecosense Home</h1>
+      <div class="headline" id="headline">Мэдээлэл ачаалж байна…</div>
+      </div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><div><span id="conn">Холбогдож байна</span><small id="updated"></small></div></div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card panel">
+    <h2>LCD дэлгэц рүү текст илгээх</h2>
+    <div class="send">
+      <input id="pin" type="password" maxlength="12" placeholder="PIN" aria-label="PIN" autocomplete="off">
+      <input id="msg" maxlength="40" placeholder="Текст бичих" aria-label="LCD дэлгэцэнд илгээх текст">
+      <button id="sendBtn">Илгээх</button>
+    </div>
+    <p class="hint" id="hint">Одоо LCD дээр: <strong id="current-msg">–</strong></p>
+  </div>
+
+  <div class="charts-head">
+    <h2>Түүх</h2>
+    <div class="range" id="ranges" role="group" aria-label="Түүхийн хэмжээ"></div>
+  </div>
+  <div class="charts" id="charts"></div>
+
+  <footer><span id="total">0</span> хэмжилт хадгалагдсан. <a id="sheetLink" href="#" target="_blank" rel="noopener">Хүснэгтийг нээх</a></footer>
+</main>
+
+<script>
+  // ---- Apps Script холболт ----
+  // Apps Script-ийн Web app URL (/exec-ээр төгсдөг) энд тавина.
+  const API = 'PASTE_YOUR_EXEC_URL_HERE';
+
+  function api(params) {
+    params._ = Date.now(); // cache-ээс сэргийлнэ
+    const qs = new URLSearchParams(params).toString();
+    return fetch(API + '?' + qs).then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  // ---- Тохиргоо ----
+  const REFRESH_MS = 3000;          // хэмжүүрүүд 3 секунд тутам шинэчлэгдэнэ
+  const FULL_EVERY_MS = 30000;      // түүхийг бүтнээр нь 30 секунд тутам дахин ачаална
+  const STALE_AFTER_MS = 20 * 1000;
+  const RANGES = [60, 200, 800];
+
+  // Хийн аюулын босго. Энэ тоо төхөөрөмжийн кодын GAS_THRESHOLD-той ТАНХ БАЙХ ЁСТОЙ.
+  const GAS_DANGER = 600;
+
+  const SENSORS = {
+    temp:     { title: 'Температур',  unit: '°C',  min: 0, max: 50,   dec: 1,
+      zones: [ { to: 18, cls: 'warn', text: 'Хүйтэн' }, { to: 27, cls: 'good', text: 'Тохиромжтой' }, { to: 50, cls: 'warn', text: 'Дулаан' } ] },
+    humidity: { title: 'Чийгшил',     unit: '%',   min: 0, max: 100,  dec: 1,
+      zones: [ { to: 30, cls: 'warn', text: 'Хуурай' }, { to: 60, cls: 'good', text: 'Тохиромжтой' }, { to: 100, cls: 'warn', text: 'Чийглэг' } ] },
+    sound:    { title: 'Дууны түвшин', unit: 'ADC', min: 0, max: 4095, dec: 0,
+      zones: [ { to: 1500, cls: 'good', text: 'Чимээгүй' }, { to: 2500, cls: 'warn', text: 'Дунд зэрэг' }, { to: 4095, cls: 'bad', text: 'Чанга' } ] },
+    gas:      { title: 'Хий',         unit: 'ADC', min: 0, max: GAS_DANGER * 3, dec: 0,
+      zones: [ { to: GAS_DANGER * 0.6, cls: 'good', text: 'Хэвийн' }, { to: GAS_DANGER - 1, cls: 'warn', text: 'Өндөр' }, { to: GAS_DANGER * 3, cls: 'bad', text: 'Хий илэрсэн' } ] }
+  };
+  const KEYS = Object.keys(SENSORS);
+
+  const CHARTS = [
+    { id: 'th', title: 'Температур ба чийгшил', lines: [
+        { key: 'temp', label: 'Температур', color: '#e8590c', axis: 'y' },
+        { key: 'humidity', label: 'Чийгшил', color: '#1c7ed6', axis: 'y1' } ] },
+    { id: 'sound', title: 'Дуу', lines: [ { key: 'sound', label: 'Дууны ADC', color: '#7048e8', axis: 'y' } ] },
+    { id: 'gas', title: 'Хий', lines: [ { key: 'gas', label: 'Хийн ADC', color: '#e08a00', axis: 'y' } ] }
+  ];
+
+  const $ = id => document.getElementById(id);
+  const charts = {}, shown = {};
+  let rangeN = 60;
+
+  // ---- Хэмжүүрийн геометр: хагас тойрог, 0° = зүүн захад, 180° = баруун захад ----
+  function pt(deg, r) { const a = deg * Math.PI / 180; return [100 - r * Math.cos(a), 100 - r * Math.sin(a)]; }
+  function arc(d1, d2, r) {
+    const [x1, y1] = pt(d1, r), [x2, y2] = pt(d2, r);
+    return 'M' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2);
+  }
+  function degFor(k, v) {
+    const s = SENSORS[k];
+    return Math.min(1, Math.max(0, (v - s.min) / (s.max - s.min))) * 180;
+  }
+  function gaugeSvg(k) {
+    const s = SENSORS[k];
+    let zones = '', from = s.min;
+    s.zones.forEach(z => { zones += '<path class="zone z-' + z.cls + '" d="' + arc(degFor(k, from), degFor(k, z.to), 78) + '"/>'; from = z.to; });
+    return '<svg class="gauge" viewBox="0 0 200 112" role="img" aria-label="' + s.title + ' хэмжүүр">' +
+      '<path class="base" d="' + arc(0, 180, 78) + '"/>' + zones +
+      '<g class="needle" id="needle-' + k + '" style="transform:rotate(0deg)"><line x1="100" y1="100" x2="38" y2="100"/></g>' +
+      '<circle class="hub" cx="100" cy="100" r="7"/></svg>';
+  }
+
+  function build() {
+    $('stats').innerHTML = KEYS.map(k => {
+      const s = SENSORS[k];
+      return '<div class="card stat" id="card-' + k + '"><div class="label">' + s.title + '</div>' +
+        '<div class="row"><div><span class="num" id="num-' + k + '">–</span><span class="unit">' + s.unit + '</span></div>' + gaugeSvg(k) + '</div>' +
+        '<div class="state" id="state-' + k + '">Мэдээлэл хүлээж байна</div></div>';
+    }).join('');
+
+    $('charts').innerHTML = CHARTS.map(c =>
+      '<div class="card chart-card"><div class="chart-head"><h3>' + c.title + '</h3><span class="rl">Сүүлийн ' + rangeN + ' хэмжилт</span></div>' +
+      '<div class="chart-wrap"><canvas id="chart-' + c.id + '"></canvas></div></div>').join('');
+
+    const tick = '#c3c6cc', grid = 'rgba(255,255,255,.10)';
+    CHARTS.forEach(c => {
+      const dual = c.lines.some(l => l.axis === 'y1');
+      const scales = { x: { ticks: { maxTicksLimit: 6, color: tick }, grid: { display: false } },
+                       y: { ticks: { color: tick }, grid: { color: grid } } };
+      if (dual) scales.y1 = { position: 'right', ticks: { color: tick }, grid: { display: false } };
+      charts[c.id] = new Chart($('chart-' + c.id), {
+        type: 'line',
+        data: { labels: [], datasets: c.lines.map(l => ({ label: l.label, data: [], borderColor: l.color, backgroundColor: l.color,
+                 yAxisID: l.axis, borderWidth: 3, pointRadius: 0, tension: 0.35, spanGaps: true })) },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+                   plugins: { legend: { position: 'bottom', labels: { color: '#f2f3f5', usePointStyle: true, boxWidth: 8, padding: 16 } } },
+                   scales }
+      });
+    });
+  }
+
+  // ---- Туслах функцууд ----
+  function zoneFor(k, v) { const z = SENSORS[k].zones; return z.find(x => v <= x.to) || z[z.length - 1]; }
+  function ago(ms) {
+    const s = Math.round(ms / 1000);
+    if (s < 5) return 'дөнгөж сая';
+    if (s < 60) return s + ' секундийн өмнө';
+    const m = Math.round(s / 60);
+    if (m < 60) return m + ' минутын өмнө';
+    return Math.round(m / 60) + ' цагийн өмнө';
+  }
+  function tween(k, to) {
+    const el = $('num-' + k), dec = SENSORS[k].dec, from = shown[k] === undefined ? to : shown[k];
+    shown[k] = to;
+    const t0 = performance.now();
+    (function step(t) {
+      const p = Math.min(1, (t - t0) / 800);
+      el.textContent = (from + (to - from) * p).toFixed(dec);
+      if (p < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+
+  // ---- Зурах ----
+  function render(data) {
+    const pts = data.points, l = data.latest;
+    $('current-msg').textContent = data.message;
+    $('total').textContent = data.total;
+    $('pin').style.display = data.pinRequired ? 'block' : 'none';
+    if (data.sheetUrl) $('sheetLink').href = data.sheetUrl;
+
+    if (!l) {
+      $('headline').textContent = 'Мэдээлэл алга';
+      $('conn').textContent = 'Хүлээж байна';
+      $('updated').textContent = 'Төхөөрөмжийг асаана уу';
+      return;
+    }
+
+    const age = Date.now() - l.t, live = age < STALE_AFTER_MS;
+    $('dot').className = 'dot ' + (live ? 'live' : 'stale');
+    $('conn').textContent = live ? 'Холбогдсон' : 'Холболт тасарсан';
+    $('updated').textContent = 'Сүүлийн хэмжилт: ' + ago(age);
+
+    const z = {};
+    KEYS.forEach(k => {
+      const v = l[k];
+      if (v === null || isNaN(v)) {
+        $('state-' + k).textContent = k === 'gas' ? 'Хийн мэдээлэл ирэхгүй байна' : 'Хэмжилтгүй';
+        $('state-' + k).className = 'state';
+        return;
+      }
+      z[k] = zoneFor(k, v);
+      $('needle-' + k).style.transform = 'rotate(' + degFor(k, v).toFixed(1) + 'deg)';
+      tween(k, v);
+      $('state-' + k).textContent = z[k].text;
+      $('state-' + k).className = 'state ' + z[k].cls;
+    });
+
+    const labels = pts.map(p => new Date(p.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    CHARTS.forEach(c => {
+      const ch = charts[c.id];
+      ch.data.labels = labels;
+      c.lines.forEach((ln, i) => { ch.data.datasets[i].data = pts.map(p => p[ln.key]); });
+      ch.update();
+    });
+    document.querySelectorAll('.rl').forEach(e => e.textContent = 'Сүүлийн ' + rangeN + ' хэмжилт');
+
+    const alarm = live && !!(z.gas && z.gas.cls === 'bad');
+    $('alarm').hidden = !alarm;
+    $('card-gas').classList.toggle('alarm', alarm);
+
+    let head = 'Бүх зүйл тохиромжтой байна';
+    if (z.gas && z.gas.cls === 'bad') head = 'Хий илэрсэн, өрөөгөө шалгана уу';
+    else if (z.sound && z.sound.cls === 'bad') head = 'Өрөөнд чимээ ихтэй байна';
+    else if (z.temp && z.temp.cls === 'warn') head = z.temp.text === 'Дулаан' ? 'Өрөө дулаан байна' : 'Өрөө хүйтэн байна';
+    else if (z.humidity && z.humidity.cls === 'warn') head = z.humidity.text === 'Чийглэг' ? 'Агаар чийглэг байна' : 'Агаар хуурай байна';
+    else if (z.gas && z.gas.cls === 'warn') head = 'Хийн түвшин өндөр байна';
+    $('headline').textContent = head;
+  }
+
+  function buildRanges() {
+    $('ranges').innerHTML = '';
+    RANGES.forEach(n => {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.setAttribute('aria-pressed', n === rangeN);
+      b.onclick = () => { rangeN = n; lastFull = 0; buildRanges(); refresh(); };
+      $('ranges').appendChild(b);
+    });
+  }
+
+  let data = null, busy = false, lastFull = 0, busyAt = 0, reqId = 0;
+
+  function refresh() {
+    // Watchdog: хэрэв хүсэлт буцаж ирэхгүй бол 10 секундийн дараа хүлээхээ болино
+    if (busy && Date.now() - busyAt < 10000) return;
+    busy = true; busyAt = Date.now();
+    const id = ++reqId;
+    const done = () => id === reqId;               // орхигдсон хүсэлтийн хариуг үл тооно
+    const fail = e => {
+      if (!done()) return;
+      busy = false;
+      lastFull = 0;                                // дараагийн удаа бүтэн ачаална
+      $('updated').textContent = 'Мэдээлэл ачаалж чадсангүй';
+    };
+
+    if (!data || Date.now() - lastFull > FULL_EVERY_MS) {
+      // Бүтэн ачаалалт: түүх, мессеж, хүснэгтийн холбоос
+      api({ action: 'data', limit: rangeN })
+        .then(d => { if (!done()) return; busy = false; lastFull = Date.now(); data = d; render(d); })
+        .catch(fail);
+    } else {
+      // Хурдан ачаалалт: зөвхөн сүүлийн хэмжилт (cache-аас)
+      api({ action: 'latest' })
+        .then(d => {
+          if (!done()) return;
+          busy = false;
+          if (d && d.latest) {
+            const pts = data.points;
+            const lastT = pts.length ? pts[pts.length - 1].t : 0;
+            if (d.latest.t > lastT) {
+              pts.push(d.latest);
+              while (pts.length > rangeN) pts.shift();
+            }
+            data.latest = d.latest;
+          }
+          render(data);
+        })
+        .catch(fail);
+    }
+  }
+
+  function setHint(html, err) { $('hint').innerHTML = html; $('hint').className = 'hint' + (err ? ' err' : ''); }
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  $('sendBtn').onclick = () => {
+    $('sendBtn').disabled = true;
+    api({ action: 'setmsg', text: $('msg').value, pin: $('pin').value })
+      .then(res => {
+        $('sendBtn').disabled = false;
+        if (res.error) {
+          const wrongPin = /Wrong PIN/i.test(res.error);
+          setHint('Илгээж чадсангүй: ' + esc(wrongPin ? 'PIN буруу байна' : res.error), true);
+          return;
+        }
+        $('msg').value = '';
+        setHint('Илгээгдлээ. LCD дэлгэц дээр 10 секундын дотор гарна. Одоо LCD дээр: <strong>' + esc(res.message) + '</strong>');
+      })
+      .catch(e => {
+        $('sendBtn').disabled = false;
+        setHint('Илгээж чадсангүй: ' + esc(e.message), true);
+      });
+  };
+  $('msg').addEventListener('keydown', e => { if (e.key === 'Enter') $('sendBtn').click(); });
+
+  build();
+  buildRanges();
+  refresh();
+  setInterval(refresh, REFRESH_MS);
+</script>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  const L = () => (typeof data !== 'undefined' && data) ? data.latest : null;
+  const f = (v, d) => (v === null || v === undefined || isNaN(v)) ? '–' : Number(v).toFixed(d);
+  const NODATA = 'Мэдээлэл хараахан ирээгүй байна. Төхөөрөмж асаалттай, Wi-Fi-д холбогдсон эсэхийг шалгана уу.';
+
+  function offline() {
+    const l = L();
+    if (!l) return '';
+    const age = Date.now() - l.t;
+    return age > STALE_AFTER_MS ? 'Анхаар: төхөөрөмж офлайн байна, сүүлийн хэмжилт ' + ago(age) + '.\n' : '';
+  }
+  function gasLine() {
+    const l = L();
+    if (!l || l.gas == null) return NODATA + '\n';
+    const v = l.gas;
+    const t = v >= GAS_DANGER ? 'АЮУЛТАЙ түвшинд байна' : v >= GAS_DANGER * 0.6 ? 'өндөр боловч босгоос доор байна' : 'хэвийн байна';
+    return offline() + 'Хийн заалт ' + f(v, 0) + ' ADC (аюулын босго ' + GAS_DANGER + '): ' + t + '.\n';
+  }
+  const GAS_STEPS =
+    '\nЯаралтай хийх зүйл:\n' +
+    '1. Гал, асаагуур, цахилгааны унтраалга, утас хэрэглэхгүй.\n' +
+    '2. Цонх, хаалгаа нээж агааржуулна.\n' +
+    '3. Хийн хаалтыг хаана.\n' +
+    '4. Хүн, амьтдыг гадагш гаргана.\n' +
+    '5. Гадаа гарсны дараа яаралтай албанд (101) мэдэгдэнэ.\n' +
+    'Хий арилтал буцаж орохгүй.';
+
+  function climate(key, label, unit, lowAns, highAns) {
+    const l = L();
+    if (!l || l[key] == null) return NODATA;
+    const z = SENSORS[key].zones, lo = z[0].to, hi = z[1].to, v = l[key];
+    const head = offline() + 'Одоогийн ' + label + ' ' + f(v, 1) + ' ' + unit + ' (тохиромжтой: ' + lo + '-' + hi + ' ' + unit + ').\n';
+    if (v < lo) return head + lowAns;
+    if (v > hi) return head + highAns;
+    return head + 'Энэ нь тохиромжтой хэмжээний дотор байна. DHT11 мэдрэгч бага зэрэг (±2) хазайлттай байж болно.';
+  }
+
+  const FAQ = [
+    { q: 'Хий үнэртэж байна', urgent: true,
+      a: () => gasLine() + GAS_STEPS + '\nХэрэв үнэр мэдрэгдэж байхад заалт хэвийн байвал мэдрэгчийг бүү итгэ. Үнэрийг үргэлж нэн тэргүүнд ав.' },
+    { q: 'Дохио дуугарсан', urgent: true,
+      a: () => gasLine() +
+        'Хийн заалт ' + GAS_DANGER + '-аас хэтрэхэд buzzer дуугарч, OLED анивчдаг. Заалт ' + (GAS_DANGER - 50) + '-аас доош буурмагц зогсоно. Асаснаас хойш эхний 60 секундэд дохио идэвхгүй байдаг.\n' +
+        'Боломжит шалтгаан: хийн гоожилт, утаа, шатсан үнэр, аэрозол, спирт, тос шарсан уур.\n' +
+        'Заалт босгоос дээш хэвээр бол:' + GAS_STEPS },
+    { q: 'Хэт халуун',
+      a: () => climate('temp', 'температур', '°C',
+        'Үнэндээ өрөө хүйтэн байна, халуун биш.',
+        'Өрөөг сэрүүцүүлэх:\n1. Цонх нээж урсгал үүсгэнэ.\n2. Салхивч асаана.\n3. Нарны гэрлийг хөшгөөр хаана.\n4. Халаагуур, шаардлагагүй цахилгаан хэрэгслийг унтраана.') },
+    { q: 'Хэт хүйтэн',
+      a: () => climate('temp', 'температур', '°C',
+        'Өрөөг дулаацуулах:\n1. Цонх, хаалгыг сайн хаана.\n2. Халаагуурыг асаана.\n3. Цонхны завсраар орох салхийг шалгана.',
+        'Үнэндээ өрөө хүйтэн биш, дулаан байна.') },
+    { q: 'Чийг ихэссэн',
+      a: () => climate('humidity', 'чийгшил', '%',
+        'Үнэндээ агаар хуурай байна, чийглэг биш.',
+        'Чийгийг бууруулах:\n1. Цонх нээж агааржуулна.\n2. Хоол хийхдээ яндан асаана.\n3. Угаасан хувцсыг өрөөнд хатаахгүй.\n4. Чийг шингээгч төхөөрөмж ашиглана.\n70%-аас өндөр удаан байвал хөгц үүсэх эрсдэлтэй.') },
+    { q: 'Хэт хуурай',
+      a: () => climate('humidity', 'чийгшил', '%',
+        'Чийгийг нэмэгдүүлэх:\n1. Чийгшүүлэгч ашиглана.\n2. Радиатор дээр ус бүхий сав тавина.\n3. Өрөөнд ургамал тавина.\n4. Их хүйтэнд удаан агааржуулахгүй.',
+        'Үнэндээ агаар чийглэг байна, хуурай биш.') },
+    { q: 'Чимээ ихтэй',
+      a: () => {
+        const l = L();
+        if (!l || l.sound == null) return NODATA;
+        const z = SENSORS.sound.zones, v = l.sound;
+        const t = v <= z[0].to ? 'Чимээгүй' : v <= z[1].to ? 'Дунд зэрэг' : 'Чанга';
+        return offline() + 'Дууны заалт ' + f(v, 0) + ' ADC: ' + t + ' (чимээгүй <' + z[0].to + ', дунд ' + z[0].to + '-' + z[1].to + ', чанга >' + z[1].to + ').\n' +
+          'Энэ нь децибел биш, мэдрэгчийн түүхий утга. Хэмжээг өөрийн мэдрэгчид тааруулж index.html дахь SENSORS.sound мужийг засаж болно.';
+      } },
+    { q: 'Төхөөрөмж холбогдохгүй',
+      a: () => offline() +
+        'Шалгах дараалал:\n' +
+        '1. Төхөөрөмжийн тэжээл (USB) асаалттай юу. OLED дээр "WiFi: OK" гэж байх ёстой.\n' +
+        '2. Wi-Fi нэр, нууц үг кодонд зөв үү. ESP32 нь зөвхөн 2.4 GHz сүлжээнд холбогдоно.\n' +
+        '3. Router болон интернет ажиллаж байгаа эсэх.\n' +
+        '4. Apps Script-ийн URL (/exec) кодонд зөв байна уу. Web app нь "Anyone" эрхтэйгээр шинэ хувилбараар deploy хийгдсэн байх ёстой.\n' +
+        '5. Хүснэгт хамгийн ихдээ 1000 мөр хадгалдаг, хуучин мөрүүдийг автоматаар устгадаг. Энэ нь алдаа биш.\n' +
+        'Серийн мониторт ("POST status: 302" гэж гарвал амжилттай) харж оношилж болно.' }
+  ];
+
+  const css = `
+  .cb-fab{position:fixed;right:20px;bottom:20px;z-index:50;width:60px;height:60px;border:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;color:#fff;background:linear-gradient(100deg,#1a66d6,#0c8fa8);box-shadow:0 8px 22px rgba(26,102,214,.45);transition:transform .15s}
+  .cb-fab:hover{transform:scale(1.06)}
+  .cb-fab svg{width:28px;height:28px}
+  .cb-panel{position:fixed;right:20px;bottom:92px;z-index:50;width:min(380px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px));display:none;flex-direction:column;overflow:hidden;color:#fff;background:rgba(62,65,75,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.12);border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .cb-panel.open{display:flex}
+  .cb-head{display:flex;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(100deg,#1a66d6,#0c8fa8)}
+  .cb-avatar{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:1.1rem}
+  .cb-head b{display:block;font-size:1rem}
+  .cb-head small{opacity:.85;font-size:.78rem}
+  .cb-close{margin-left:auto;border:0;background:transparent;color:#fff;font-size:1.5rem;line-height:1;cursor:pointer;padding:4px 8px}
+  .cb-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:rgba(0,0,0,.14)}
+  .cb-msg{max-width:88%;padding:10px 14px;border-radius:18px;font-size:.93rem;line-height:1.45;white-space:pre-line}
+  .cb-msg.bot{align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.1);border-bottom-left-radius:6px}
+  .cb-msg.user{align-self:flex-end;background:linear-gradient(100deg,#1a66d6,#0c8fa8);border-bottom-right-radius:6px}
+  .cb-typing{display:inline-flex;gap:4px;padding:14px}
+  .cb-typing i{width:7px;height:7px;border-radius:50%;background:#5ad0ea;animation:cbDot 1s infinite}
+  .cb-typing i:nth-child(2){animation-delay:.15s}.cb-typing i:nth-child(3){animation-delay:.3s}
+  @keyframes cbDot{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+  .cb-chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 14px;border-top:1px solid rgba(255,255,255,.12);max-height:40%;overflow-y:auto}
+  .cb-chips button{font:inherit;font-size:.85rem;color:#5ad0ea;background:rgba(255,255,255,.06);border:1px solid rgba(90,208,234,.5);border-radius:999px;padding:7px 13px;cursor:pointer}
+  .cb-chips button:hover{background:rgba(90,208,234,.18);color:#fff}
+  .cb-chips button.cb-urgent{color:#f87171;border-color:rgba(248,113,113,.65);font-weight:600}
+  .cb-chips button.cb-urgent:hover{background:rgba(248,113,113,.18);color:#fff}
+  .cb-fab:focus-visible,.cb-close:focus-visible,.cb-chips button:focus-visible{outline:3px solid #5ad0ea;outline-offset:2px}
+  @media(max-width:520px){.cb-fab{right:14px;bottom:14px}.cb-panel{right:16px;bottom:84px}}`;
+
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  document.body.insertAdjacentHTML('beforeend',
+    '<button class="cb-fab" id="cbFab" aria-label="Тусламж нээх" aria-expanded="false" aria-controls="cbPanel">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><circle cx="9" cy="12" r=".6"/><circle cx="12.5" cy="12" r=".6"/><circle cx="16" cy="12" r=".6"/></svg></button>' +
+    '<section class="cb-panel" id="cbPanel" role="dialog" aria-label="Түгээмэл нөхцөл">' +
+    '<div class="cb-head"><div class="cb-avatar" aria-hidden="true">🤖</div><div><b>Орчны туслах</b><small>Нөхцлөө сонгоно уу</small></div>' +
+    '<button class="cb-close" id="cbClose" aria-label="Хаах">×</button></div>' +
+    '<div class="cb-log" id="cbLog" aria-live="polite"></div><div class="cb-chips" id="cbChips"></div></section>');
+
+  const fab = g('cbFab'), panel = g('cbPanel'), log = g('cbLog'), chips = g('cbChips');
+  let started = false, busy = false;
+
+  function add(text, who) {
+    const d = document.createElement('div');
+    d.className = 'cb-msg ' + who; d.textContent = text;
+    log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  }
+  function ask(item) {
+    if (busy) return;
+    busy = true; add(item.q, 'user');
+    const t = document.createElement('div');
+    t.className = 'cb-msg bot cb-typing'; t.innerHTML = '<i></i><i></i><i></i>';
+    log.appendChild(t); log.scrollTop = log.scrollHeight;
+    setTimeout(() => { t.remove(); add(item.a(), 'bot'); busy = false; }, 600);
+  }
+  function toggle(open) {
+    panel.classList.toggle('open', open);
+    fab.setAttribute('aria-expanded', open);
+    if (open && !started) {
+      started = true;
+      add('Сайн байна уу! Доорх нөхцлөөс сонгоно уу. Улаан товчнууд яаралтай тохиолдолд зориулагдсан.', 'bot');
+      FAQ.forEach(item => {
+        const b = document.createElement('button');
+        b.textContent = item.q;
+        if (item.urgent) b.className = 'cb-urgent';
+        b.onclick = () => ask(item); chips.appendChild(b);
+      });
+    }
+  }
+  fab.onclick = () => toggle(!panel.classList.contains('open'));
+  g('cbClose').onclick = () => { toggle(false); fab.focus(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && panel.classList.contains('open')) toggle(false); });
+})();
+</script>
+</body>
+</html>
